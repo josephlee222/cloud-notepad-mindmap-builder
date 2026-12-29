@@ -11,7 +11,7 @@ A custom page module for Notes that lets you build and organise mind maps alongs
 - Edit titles, notes and node colours
 - Undo and redo
 - Pan and zoom, with fit-to-map
-- Export as PNG or JSON
+- Export as PNG or copy an editable JSON backup
 - Responsive layout for desktop and mobile
 
 ## Install
