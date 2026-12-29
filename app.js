@@ -117,7 +117,7 @@ function addNode(kind) {
 }
 function startNodeDrag(e,id) {
   if(e.button!==0)return; e.stopPropagation(); selectNode(id,e.shiftKey);
-  const p=worldPoint(e); drag={id,start:p,origin:position(nodeById(id)),moved:false}; canvas.setPointerCapture(e.pointerId);
+  const p=worldPoint(e); drag={id,start:p,origin:position(nodeById(id)),moved:false,snapped:false}; canvas.setPointerCapture(e.pointerId);
 }
 canvas.addEventListener('pointerdown',e=>{
   if(e.target.closest('.node'))return;
@@ -127,11 +127,11 @@ canvas.addEventListener('pointerdown',e=>{
 });
 canvas.addEventListener('pointermove',e=>{
   if(drag){const p=worldPoint(e),n=nodeById(drag.id); if(!n)return;
-    if(Math.hypot(p.x-drag.start.x,p.y-drag.start.y)>3)drag.moved=true;
+    if(Math.hypot(p.x-drag.start.x,p.y-drag.start.y)>3){drag.moved=true;if(!drag.snapped){snapshot();drag.snapped=true;}}
     n.x=drag.origin.x+p.x-drag.start.x;n.y=drag.origin.y+p.y-drag.start.y;render();
   } else if(panning){pan.x=panning.origin.x+e.clientX-panning.x;pan.y=panning.origin.y+e.clientY-panning.y;setView();}
 });
-canvas.addEventListener('pointerup',()=>{if(drag?.moved){snapshot();save();} drag=null;panning=null;canvas.classList.remove('panning');});
+canvas.addEventListener('pointerup',()=>{if(drag?.moved)save(); drag=null;panning=null;canvas.classList.remove('panning');});
 canvas.addEventListener('pointercancel',()=>{drag=null;panning=null;canvas.classList.remove('panning');});
 canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.25,Math.min(2.5,zoom*(e.deltaY<0?1.1:.9)));setView();},{passive:false});
 function editField(field,value){const n=nodeById(selected[0]);if(!n)return;snapshot();n[field]=value;changed();}
@@ -173,7 +173,7 @@ $('#export-png').addEventListener('click',async()=>{
   const map=activeMap();if(!map)return;
   const bounds=map.nodes.reduce((b,n)=>{const s=nodeSize(n);return {minX:Math.min(b.minX,n.x-s.w/2),minY:Math.min(b.minY,n.y-s.h/2),maxX:Math.max(b.maxX,n.x+s.w/2),maxY:Math.max(b.maxY,n.y+s.h/2)};},{minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity});
   const pad=55,w=Math.max(500,bounds.maxX-bounds.minX+pad*2),h=Math.max(320,bounds.maxY-bounds.minY+pad*2);
-  const markup=new XMLSerializer().serializeToString(viewport.cloneNode(true));
+  const exportGroup=viewport.cloneNode(true); exportGroup.removeAttribute('transform'); const markup=exportGroup.innerHTML;
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${w*2}" height="${h*2}" viewBox="${bounds.minX-pad} ${bounds.minY-pad} ${w} ${h}"><rect x="${bounds.minX-pad}" y="${bounds.minY-pad}" width="${w}" height="${h}" fill="#fafaff"/><style>.edge{fill:none;stroke:#a6a8b5;stroke-width:2}.cross-edge{fill:none;stroke:#6757d9;stroke-width:2;stroke-dasharray:5 4}.node rect{stroke:#0002;stroke-width:1.5}.node text{font:600 13px sans-serif;fill:#252535}.node .subtext{font:10px sans-serif;fill:#5c5d68}</style>${markup}</svg>`;
   const blob=new Blob([svg],{type:'image/svg+xml'}),url=URL.createObjectURL(blob),img=new Image();
   img.onload=async()=>{try{const c=document.createElement('canvas');c.width=w*2;c.height=h*2;c.getContext('2d').drawImage(img,0,0);const png=await new Promise(resolve=>c.toBlob(resolve,'image/png'));await ui.saveFile(png,(map.name||'mind-map').replace(/[^a-z0-9-_]+/gi,'-')+'.png');toast('PNG exported');}catch(error){toast('Export failed: '+error.message);}finally{URL.revokeObjectURL(url);}};
